@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KD-DCP Dashboard | Research Simulation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0e14;
+            --panel: rgba(22, 28, 38, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+            --accent: #00f2ff;
+            --alice: #4ade80;
+            --mallory: #f87171;
+            --bob: #60a5fa;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at 50% 50%, #1a1f2e 0%, #0b0e14 100%);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 2rem 4rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.05em;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-box {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent), #7000ff);
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
+        }
+
+        main {
+            flex: 1;
+            padding: 2rem 4rem;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 2rem;
+            max-width: 1800px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .visual-area {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            backdrop-filter: blur(12px);
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .simulation-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.8rem 1.2rem;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus { border-color: var(--accent); }
+
+        button {
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-size: 0.85rem;
+        }
+
+        .btn-primary { 
+            background: var(--accent); 
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.3);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(0, 242, 255, 0.5); }
+
+        .btn-danger { background: #1e1b1b; color: var(--mallory); border: 1px solid var(--mallory); }
+        .btn-danger:hover { background: var(--mallory); color: white; }
+
+        .visualization-box {
+            height: 400px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            position: relative;
+        }
+
+        .node {
+            width: 100px;
+            height: 100px;
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            border: 2px solid transparent;
+            position: relative;
+            z-index: 10;
+            background: var(--bg);
+        }
+
+        .node i { font-size: 2rem; }
+        .node span { font-size: 0.75rem; font-weight: 700; opacity: 0.8; }
+
+        .node-alice { border-color: var(--alice); box-shadow: 0 0 20px rgba(74, 222, 128, 0.2); color: var(--alice); }
+        .node-bob { border-color: var(--bob); box-shadow: 0 0 20px rgba(96, 165, 250, 0.2); color: var(--bob); }
+        .node-mallory { 
+            border-color: var(--mallory); 
+            box-shadow: 0 0 20px rgba(248, 113, 113, 0.2); 
+            color: var(--mallory);
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .pipeline-container {
+            position: absolute;
+            left: 150px;
+            right: 150px;
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            z-index: 5;
+        }
+
+        .pipeline-stage {
+            width: 70px;
+            height: 70px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px dashed var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: scale(0.8);
+            opacity: 0.3;
+        }
+
+        .pipeline-stage.active {
+            opacity: 1;
+            transform: scale(1);
+            background: rgba(0, 242, 255, 0.1);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+
+        .packet-animation {
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50px;
+            transform: translateY(-50%);
+            box-shadow: 0 0 15px var(--accent);
+            display: none;
+            z-index: 20;
+        }
+
+        /* Side Panel Logs */
+        .logs-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: calc(100vh - 12rem);
+        }
+
+        .log-container {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 16px;
+            padding: 1rem;
+            overflow-y: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .log-entry {
+            padding: 0.4rem 0.6rem;
+            border-radius: 4px;
+            line-height: 1.4;
+            border-left: 2px solid var(--border);
+        }
+
+        .log-Alice { color: var(--alice); border-color: var(--alice); background: rgba(74, 222, 128, 0.05); }
+        .log-Bob { color: var(--bob); border-color: var(--bob); background: rgba(96, 165, 250, 0.05); }
+        .log-Mallory { color: var(--mallory); border-color: var(--mallory); background: rgba(248, 113, 113, 0.05); }
+        .log-error { border-color: red; color: #ff5555; background: rgba(255, 0, 0, 0.1); }
+
+        .log-action { font-weight: 700; margin-right: 0.5rem; text-transform: uppercase; font-size: 0.7rem; }
+        .log-data { opacity: 0.8; word-break: break-all; }
+
+        .tag {
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: var(--border);
+            text-transform: uppercase;
+            font-weight: 800;
+        }
+
+        @keyframes movePacket {
+            0% { left: 100px; opacity: 1; top: 50%; }
+            45% { left: 50%; top: 50%; }
+            50% { left: 50%; top: 25%; } /* Up to Mallory */
+            55% { left: 50%; top: 50%; } /* Back to pipe */
+            100% { left: calc(100% - 130px); opacity: 1; top: 50%; }
+        }
+
+        .animating { animation: movePacket 3s linear; display: block; }
+
+        /* Icons simulation */
+        .icon-key::before { content: '🔑'; }
+        .icon-shield::before { content: '🛡️'; }
+        .icon-skull::before { content: '💀'; }
+        .icon-user::before { content: '👤'; }
+        .icon-gear::before { content: '⚙️'; }
+
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <div class="logo-box"></div>
+            KD-DCP Dashboard <span class="tag">Research v1.0</span>
+        </div>
+        <div style="font-size: 0.8rem; opacity: 0.6;">
+            Protocol-Level Hardening Framework
+        </div>
+    </header>
+
+    <main>
+        <div class="visual-area">
+            <!-- Simulation Controls -->
+            <div class="panel simulation-controls">
+                <input type="text" id="messageInput" placeholder="Enter secret message to send..." value="Discovery consists of seeing what everybody has seen.">
+                <button class="btn-primary" onclick="startSim(false)">Send Message</button>
+                <button class="btn-danger" onclick="startSim(true)">Tamper Simulation</button>
+            </div>
+
+            <!-- Visualization Area -->
+            <div class="panel visualization-box">
+                <div class="node node-alice">
+                    <i class="icon-user"></i>
+                    <span>ALICE</span>
+                </div>
+
+                <div class="pipeline-container" id="pipelineUI">
+                    <div class="pipeline-stage">STAGE 1</div>
+                    <div class="pipeline-stage">STAGE 2</div>
+                    <div class="pipeline-stage">STAGE 3</div>
+                    <div class="pipeline-stage">STAGE 4</div>
+                </div>
+
+                <div class="node node-mallory">
+                    <i class="icon-skull"></i>
+                    <span>MALLORY</span>
+                </div>
+
+                <div class="node node-bob">
+                    <i class="icon-user"></i>
+                    <span>BOB</span>
+                </div>
+
+                <div id="packet" class="packet-animation"></div>
+            </div>
+
+            <div class="panel" style="flex: 1;">
+                <h3 style="margin-bottom: 1rem; font-size: 0.9rem; letter-spacing: 0.1em; opacity: 0.7;">PACKET ANALYSIS</h3>
+                <div id="packetDetails" style="font-family: 'Fira Code', monospace; font-size: 0.75rem; color: var(--text-muted); line-height: 1.6;">
+                    Select an action to begin simulation...
+                </div>
+            </div>
+        </div>
+
+        <aside class="logs-panel">
+            <div class="panel" style="height: 100%; display: flex; flex-direction: column;">
+                <h3 style="margin-bottom: 1rem; font-size: 0.9rem; letter-spacing: 0.1em; opacity: 0.7;">REAL-TIME PROTOCOL TRACE</h3>
+                <div class="log-container" id="logPanel">
+                    <div class="log-entry" style="opacity: 0.4;">System initialized. Waiting for transmission...</div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        async function startSim(tamper) {
+            const message = document.querySelector('#messageInput').value;
+            const logPanel = document.querySelector('#logPanel');
+            const pipelineUI = document.querySelector('#pipelineUI');
+            const packet = document.querySelector('#packet');
+            
+            // Reset
+            logPanel.innerHTML = '';
+            pipelineUI.innerHTML = '<div class="pipeline-stage">STAGE 1</div><div class="pipeline-stage">STAGE 2</div><div class="pipeline-stage">STAGE 3</div><div class="pipeline-stage">STAGE 4</div>';
+            packet.classList.remove('animating');
+            void packet.offsetWidth; // trigger reflow
+            
+            // Start UI animation
+            packet.classList.add('animating');
+
+            try {
+                const response = await fetch('/api/simulate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, tamper })
+                });
+                
+                const result = await response.json();
+                
+                // Show trace step by step
+                for (let i = 0; i < result.trace.length; i++) {
+                    const step = result.trace[i];
+                    
+                    // Delay log appearance to match "packet flow"
+                    await new Promise(r => setTimeout(r, 600));
+                    
+                    const log = document.createElement('div');
+                    log.className = `log-entry log-${step.node} ${step.error ? 'log-error' : ''}`;
+                    log.innerHTML = `<span class="log-action">[${step.node}] ${step.action}</span><span class="log-data">${step.data}</span>`;
+                    logPanel.appendChild(log);
+                    logPanel.scrollTop = logPanel.scrollHeight;
+
+                    // Update Pipeline UI if available
+                    if (step.pipeline) {
+                        pipelineUI.innerHTML = step.pipeline.map(name => `
+                            <div class="pipeline-stage active">${name}</div>
+                        `).join('');
+                    }
+                }
+
+                // Show packet hex
+                document.querySelector('#packetDetails').innerHTML = `
+                    <div style="margin-bottom: 0.5rem; color: var(--accent);">[NONCE] ${result.packet.nonce}</div>
+                    <div style="margin-bottom: 0.5rem;">[PAYLOAD] ${result.packet.payload}</div>
+                    <div style="color: var(--text-muted); opacity: 0.5;">[HMAC-256] ${result.packet.signature}</div>
+                `;
+
+            } catch (err) {
+                console.error(err);
+                logPanel.innerHTML += `<div class="log-entry log-error">Connection to Dashboard Backend Lost.</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

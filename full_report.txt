@@ -1,0 +1,282 @@
+RESEARCH TECHNICAL REPORT
+KD-DCP Framework
+Key-Dependent Dynamic Cryptographic Pipeline
+A Protocol-Level Hardening Framework via Algorithm Order Randomization
+Reg No
+23BCE1344
+Shashwat Singh
+23BCE1517
+L.Harsha Mani Teja
+23BCE1443
+1. Abstract
+Existing cryptographic systems operate with fixed, predictable algorithm pipelines. This predictability enables targeted cryptanalysis, side-channel optimization, and protocol-level attacks by adversaries who can model the exact execution path. This paper proposes KD-DCP: a Key-Dependent Dynamic Cryptographic Pipeline framework, wherein the sequence and activation of cryptographic primitives (RSA, ElGamal, ECC, AES) are derived deterministically from shared public parameters — without modifying the underlying mathematical hardness of any individual primitive.
+The core contribution is the introduction of algorithm-order entropy as a protocol-level security property. By hashing public key material (RSA modulus, ElGamal generator, ECC public point) into a binary selector that governs pipeline construction, KD-DCP ensures that even if an adversary knows all primitives involved, they cannot trivially infer the execution trace. This shifts the attack surface from cryptanalysis of individual algorithms to pipeline inference — a harder problem in practice.
+2. Problem Statement
+Modern cryptographic protocols such as TLS, PGP, and SSH rely on well-defined, publicly known algorithm sequences. While the individual algorithms are computationally secure, the static nature of the pipeline introduces structural predictability. An adversary with knowledge of the protocol stack can:
+Optimize side-channel attacks by targeting known execution stages
+Pre-compute timing models for the full encryption/decryption trace
+Leverage protocol fingerprinting to identify algorithm weaknesses specific to known pipeline order
+Design targeted cryptanalysis tools exploiting the fixed composition of primitives
+Formal Problem Statement
+Given that modern asymmetric cryptographic systems employ deterministic and publicly specified algorithm pipelines, adversaries can exploit structural predictability to mount protocol-level attacks that bypass the mathematical hardness of individual primitives. This work seeks to introduce key-derived non-static pipeline construction as a mechanism for increasing protocol-level entropy without requiring modifications to established cryptographic primitives.
+3. Novelty &amp; Research Contribution
+The novelty of this work lies not in creating new cryptographic primitives but in their dynamic, key-derived composition. The five key contributions are:
+Novelty Dimension
+Description
+Research Impact
+Algorithm Order is Key-Derived
+Pipeline sequence is computed from public key material via SHA-256, making it receiver-specific
+High — no existing standard does this
+Non-Static Pipeline Structure
+Each encryption session can use a different subset and ordering of primitives
+Medium-High — adds protocol-level entropy
+Binary Representation Selector
+The binary encoding of hashed key material governs which algorithms activate and in what order
+Medium — novel encoding mechanism
+Same Key ≠ Same Trace
+Identical plaintext encrypted with different key material produces different algorithmic traces
+High — thwarts timing-based fingerprinting
+Attack Surface Redirection
+Shifts adversarial focus from crypto-breaking to pipeline inference
+Medium — defense-in-depth property
+4. Core Design &amp; Mechanism
+4.1 Shared Derivation Source
+The pipeline is derived from a set of public but computationally unpredictable inputs available to both sender and receiver. These inputs are hashed together using SHA-256:
+// Pipeline Derivation Hash
+H = SHA-256( RSA_n || ElGamal_g || ECC_P )
+Where:
+This hash H is 256 bits long and is consumed sequentially by the pipeline generator. Since H is deterministically reproducible by both parties without key exchange, no additional negotiation channel is required.
+4.2 Binary Pipeline Selector
+The bits of H are consumed in groups to determine the algorithm pipeline. A 2-bit encoding maps to four primitives as follows:
+// 2-bit Algorithm Selector
+00  →  RSA
+01  →  ElGamal
+10  →  ECC (Elliptic Curve Cryptography)
+11  →  AES (Symmetric fallback)
+// Pipeline Construction (max length N = 4 to prevent length inference)
+pipeline = []
+for i in range(0, N*2, 2):
+// Example: H starts with 00 10 01 11
+// Pipeline = [RSA, ECC, ElGamal, AES]
+Critical Design Constraint
+The maximum pipeline length MUST be fixed (e.g., N=4). A variable-length pipeline would allow adversaries to infer pipeline length from ciphertext size, reducing security. Unused bits of H are discarded. Duplicate algorithm selections are permitted — they add layers.
+4.3 Pipeline Execution
+The pipeline is executed sequentially on the plaintext message. Each primitive in the pipeline processes the output of the previous one. Decryption reverses the pipeline in exact reverse order using the same derivation mechanism.
+// ENCRYPTION
+ciphertext = message
+for algo in pipeline:
+// DECRYPTION
+plaintext = ciphertext
+for algo in reversed(pipeline):
+5. System Architecture &amp; Design
+5.1 Component Overview
+The KD-DCP system consists of four modular components designed to be stateless, deterministic, and reproducible. There is intentionally no negotiation phase — both parties can independently reproduce the pipeline from public parameters alone.
+Component
+Responsibility
+Inputs
+Outputs
+Key Derivation Engine
+Compute pipeline hash H from public key material
+RSA_n, ElGamal_g, ECC_P
+256-bit hash H
+Pipeline Generator
+Convert H into ordered algorithm sequence
+Hash H, Max length N
+Ordered algorithm list
+Crypto Executor
+Apply algorithms in pipeline order (encrypt or decrypt)
+Pipeline, message, key params
+Ciphertext / Plaintext
+Integrity Checker
+Verify MAC/HMAC over final ciphertext to detect tampering
+Ciphertext, HMAC key
+Pass / Fail
+5.2 Architecture Properties
+Stateless — No session state; pipeline is always re-derived from public keys
+Deterministic — Same public parameters always produce same pipeline
+Reproducible — Both parties generate the pipeline independently; no negotiation needed
+Modular — Each algorithm is a plug-in module; new primitives can be added by extending the selector map
+Constant Time Execution — Fixed pipeline length N ensures timing side-channels do not leak pipeline structure
+5.3 Data Flow Diagram (Textual)
+SENDER SIDE:
+RECEIVER SIDE: (exact reverse — same derivation, reversed execution)
+6. Implementation Plan
+6.1 Technology Stack (Recommended)
+Layer
+Technology
+Reason
+Language
+Python 3.10+
+Rich cryptography library support, rapid prototyping
+Crypto Primitives
+PyCryptodome / cryptography.io
+Battle-tested, well-documented
+Hashing
+hashlib (SHA-256)
+Standard library, no external dependency
+Testing
+pytest + unittest
+Deterministic vector testing
+Visualization
+matplotlib / graphviz
+Pipeline trace diagrams for paper
+6.2 Implementation Phases
+Implement Key Derivation Engine — SHA-256 hash of concatenated public key fields
+Implement Pipeline Generator — 2-bit selector consuming H bits, fixed length N=4
+Implement Crypto Executor — Modular wrappers for RSA, ElGamal, ECC, AES with unified encrypt/decrypt interfaces
+Implement Integrity Checker — HMAC-SHA256 appended to final ciphertext
+Write deterministic test vectors — Fixed inputs must always produce identical pipeline and output
+Benchmark performance — Compare single-algorithm vs pipeline latency and throughput
+Write pipeline trace logger — Debug-mode logging of which algorithms activated (disabled in prod)
+6.3 Minimum Viable Implementation (for Research Paper)
+To minimize implementation effort while producing publishable results, the following subset is sufficient:
+A working Python prototype demonstrating the full encryption/decryption cycle
+At least 5 deterministic test vectors showing reproducibility
+Performance benchmarks comparing 1-layer vs 4-layer pipeline overhead
+A pipeline trace visualization showing algorithm activation from different key inputs
+A security analysis section (even theoretical) discussing the information-theoretic properties of the selector
+7. Deliverables
+7.1 Technical Deliverables
+Deliverable
+Description
+Priority
+Python Prototype
+Full KD-DCP encrypt/decrypt implementation with all 4 primitives
+Must-Have
+Test Vector Suite
+Minimum 10 deterministic vectors with known inputs/outputs
+Must-Have
+Performance Benchmark
+Latency and throughput comparison across pipeline lengths
+Must-Have
+Pipeline Trace Visualizer
+Graphical output showing algorithm activation per key input
+Should-Have
+Security Analysis Document
+Theoretical analysis of pipeline entropy and attack resistance
+Must-Have
+API / Module Interface
+Clean Python module importable for integration testing
+Should-Have
+Dummy Operation Module
+Constant-time dummy ops for fixed execution length
+Nice-to-Have
+7.2 Research Paper Deliverables
+Abstract clearly stating the protocol-level (not primitive-level) security claim
+Formal definition of pipeline derivation function and its properties
+Comparative table: KD-DCP vs TLS/PGP/SSH pipeline structure
+Entropy analysis of the 2-bit selector over 256-bit H — showing key-space of possible pipelines
+Performance overhead table: single-algorithm baseline vs full KD-DCP pipeline
+Attack model section: what KD-DCP resists vs what it does not
+Test vector appendix for reproducibility
+8. Drawbacks &amp; Mitigations
+A credible research paper must acknowledge limitations clearly. The following are the primary drawbacks and their proposed mitigations:
+Drawback
+Explanation
+Mitigation Strategy
+No Mathematical Hardness Increase
+KD-DCP does not strengthen RSA, ECC, or AES mathematically. If any primitive is broken, the pipeline provides no additional mathematical protection.
+Clearly scope claims to protocol-level hardening only. Frame as defense-in-depth, not a replacement for primitive-level security.
+Side-Channel Amplification
+Running 4 algorithms introduces 4x the timing leakage surface. An adversary can potentially infer pipeline stages from timing.
+Enforce constant-time execution. Use fixed pipeline length N. Inject dummy operations when fewer than N algorithms are selected.
+Complexity Does Not Equal Security
+Adding layers of operations can create a false sense of security and reduce auditability.
+Formalize all pipeline rules. Provide deterministic test vectors. Keep pipeline logic minimal and separately auditable from cryptographic logic.
+Debugging and Audit Difficulty
+A dynamic pipeline is harder to audit than a static one. Errors in pipeline generation could silently produce wrong results.
+Implement full pipeline trace logs in debug mode. Publish test vectors. Add integrity checks (HMAC) at the output stage.
+Performance Overhead
+4x algorithm executions increase latency significantly for high-throughput scenarios.
+Benchmark and report overhead honestly. Position KD-DCP for security-critical low-throughput use cases (key exchange, authentication), not bulk data encryption.
+Key Reuse Risk
+If public keys are static and long-lived, H is static — reducing pipeline variability to a one-time derivation.
+Combine H with a session nonce: H = SHA-256(RSA_n || ElGamal_g || ECC_P || nonce). This makes each session's pipeline unique.
+9. Enhancements &amp; Extensions
+9.1 Session Nonce Integration
+The most impactful single improvement is incorporating a session nonce into the derivation hash. This ensures that even with static long-lived keys, each session produces a unique pipeline:
+H = SHA-256(RSA_n || ElGamal_g || ECC_P || session_nonce)
+// session_nonce = timestamp + random 64-bit value
+// Transmitted alongside ciphertext (not secret)
+9.2 Additional Techniques
+Parameter Variation — Use additional bits of H to select key sizes or curve parameters within each algorithm, not just algorithm identity.
+Weighted Algorithm Selection — Assign bits non-uniformly (e.g., more bits for ECC/AES that are cheaper) to balance security and performance.
+Post-Quantum Extension — Add CRYSTALS-Kyber or CRYSTALS-Dilithium to the primitive pool and extend the selector to 3 bits.
+Pipeline Integrity Proof — Publish a formal proof (or reduction) that pipeline inference is at least as hard as solving a specific combinatorial problem.
+Hybrid Mode — For bulk data, use KD-DCP only for key encapsulation (first 128 bytes) and derive a session key for AES-GCM bulk encryption.
+10. Related Research Papers
+The following papers provide theoretical and practical grounding for KD-DCP. Each is briefly contextualized for its relevance to this work:
+Paper / Work
+Relevance to KD-DCP
+Bellare &amp; Rogaway (1993) — Random Oracles are Practical
+Foundational justification for using SHA-256 as a pipeline derivation oracle. KD-DCP's Key Derivation Engine is a direct application of the random oracle model.
+Canetti et al. (2001) — Universal Composability (UC) Framework
+KD-DCP's pipeline composition needs to be proven UC-secure to make strong security claims. This is the formal framework to use.
+Goldwasser &amp; Micali (1984) — Probabilistic Encryption
+KD-DCP borrows the principle that encryption should not reveal structural information. The pipeline selector extends this idea to the protocol composition layer.
+Bernstein &amp; Lange (2012) — ECC Survey
+Reference for the ECC primitive used in the selector. Provides parameter guidance for secure curve selection (Curve25519 recommended).
+Ristenpart et al. (2011) — Careful with Composition
+Directly relevant: shows that naive composition of secure primitives can be insecure. KD-DCP must cite and address this in its security analysis.
+Rogaway (2002) — Nonce-Based Symmetric Encryption
+Motivates the session nonce extension (Section 9.1). Without nonces, a static pipeline is deterministic — this paper explains why nonces are essential.
+Kocher et al. (1999) — Timing Attacks on Implementations
+Foundation for the side-channel amplification drawback. KD-DCP must demonstrate constant-time execution or acknowledge this risk explicitly.
+Abdalla et al. (2008) — Hybrid Encryption
+KD-DCP's Hybrid Mode extension (Section 9.2) is grounded in this work. Provides formal treatment of combining asymmetric and symmetric primitives.
+NIST SP 800-57 — Key Management Guidelines
+Required citation for any paper proposing key derivation mechanisms. KD-DCP's derivation must align with or explicitly diverge from NIST guidance.
+Katz &amp; Lindell — Introduction to Modern Cryptography (Textbook)
+Standard reference for all primitive definitions (RSA, ElGamal, ECC, AES). Cite for formal definitions used in the paper.
+11. Research Grade Assessment &amp; Positioning
+11.1 Current Research Grade
+Assessment: Publishable at Workshop Level (Initial Stage)
+As currently described, KD-DCP is a solid system-design contribution suitable for a security workshop (IEEE Security &amp; Privacy Workshops, CCS Workshops, NIST Lightweight Crypto). To reach a top-venue conference (IEEE S&amp;P, CCS, USENIX Security), formal security proofs and deeper adversarial analysis are required.
+11.2 Venue Recommendations
+Venue
+Type
+Fit
+What's Needed
+IEEE Security &amp; Privacy Workshops
+Workshop
+Strong
+Working prototype + clear novelty claim
+ACM CCS Workshops
+Workshop
+Strong
+Security analysis + benchmarks
+NDSS Symposium
+Conference
+Moderate
+Formal security model + proofs
+IEEE Transactions on Information Forensics &amp; Security
+Journal
+Moderate
+Full formal analysis + comprehensive evaluation
+USENIX Security
+Conference
+Stretch
+Proven attack resistance + novel theoretical contribution
+11.3 Minimum Path to Publication
+Implement the Python prototype with at least RSA + AES in the pipeline (2 algorithms minimum)
+Run 20+ deterministic test vectors and publish them in an appendix
+Benchmark performance overhead vs single-algorithm baseline
+Write a 2-page formal attack model: what adversary model does KD-DCP operate under?
+Cite Ristenpart et al. and explain how KD-DCP avoids the composition pitfalls they describe
+Submit to a security workshop with a 6-8 page limit
+12. Conclusion
+KD-DCP presents a genuinely novel approach to protocol-level security hardening. By deriving the algorithm execution pipeline from shared public parameters — rather than fixing it in a protocol specification — the framework introduces a form of structural entropy that is absent from all current deployed cryptographic protocols.
+The key insight is the shift in attacker objectives: instead of attacking a known algorithm, the adversary must first solve a pipeline inference problem before any cryptographic attack is even possible. While this does not increase the mathematical hardness of any individual primitive, it does meaningfully increase the effort required to mount a successful end-to-end attack.
+The most critical caveat — which the paper must state clearly — is that KD-DCP is a defense-in-depth mechanism, not a replacement for strong primitives. Its value is additive, not substitutive. With proper scoping, rigorous test vectors, and honest performance benchmarking, this work has clear potential for publication and further development into a post-quantum-compatible hybrid protocol.
+One-Line Research Claim (for abstract)
+KD-DCP demonstrates that deriving cryptographic algorithm execution order from public key material introduces verifiable pipeline-level entropy, shifting the adversarial attack surface from cryptanalysis to structural inference without modifying any underlying cryptographic primitive.
+Appendix A: Example Pipeline Derivation
+The following example shows how a specific set of public key inputs deterministically generates a pipeline:
+Input:
+Concatenation: RSA_n_bytes || b'\x02' || ECC_P_bytes
+H = SHA-256(concatenation)
+H = 1A 2F 9C 00 ... (256 bits / 32 bytes)
+Binary of first byte: 1A = 0001 1010
+Pipeline (N=4): [RSA, ElGamal, ECC, ECC]
+Encryption trace:
+Decryption trace (reversed):

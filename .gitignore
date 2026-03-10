@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.vscode/
+.idea/
+*.log
+venv/
+.env
+# Keep the technical text report for easier reading in repo
+# full_report.txt 
